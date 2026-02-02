@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Baguio Water Summit 2026 - Live Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        
+        /* Adjusted width for select dropdowns */
+        .score-select { width: 65px; text-align: center; border: 1px solid #d1d5db; border-radius: 0.25rem; background-color: white; cursor: pointer; transition: all 0.2s; }
+        .score-select:focus { outline: 2px solid #2563eb; border-color: #2563eb; }
+        
+        /* Visual State classes (Applied via JS) */
+        .val-1 { color: #dc2626; font-weight: 800; background-color: #fef2f2; }
+        .val-2 { color: #ea580c; font-weight: 800; background-color: #fff7ed; }
+        .val-3 { color: #ca8a04; font-weight: 800; background-color: #fefce8; }
+        .val-4 { color: #2563eb; font-weight: 800; background-color: #eff6ff; }
+        .val-5 { color: #16a34a; font-weight: 800; background-color: #f0fdf4; }
+        .val-na { color: #9ca3af; font-style: italic; background-color: #f3f4f6; border-color: #e5e7eb; }
+
+        /* Color coding for dropdown options (Native) */
+        option[value="1"] { color: #dc2626; font-weight: bold; }
+        option[value="2"] { color: #ea580c; font-weight: bold; }
+        option[value="3"] { color: #ca8a04; font-weight: bold; }
+        option[value="4"] { color: #2563eb; font-weight: bold; }
+        option[value="5"] { color: #16a34a; font-weight: bold; }
+        option[value="NA"] { color: #9ca3af; font-style: italic; }
+
+        .track-a { background-color: #eff6ff; } 
+        .track-b { background-color: #f0fdf4; } 
+        .track-c { background-color: #fefce8; }
+        
+        /* Sticky Headers */
+        th { position: sticky; top: 0; z-index: 10; background: white; }
+    </style>
+</head>
+<body class="p-6">
+
+    <!-- DASHBOARD HEADER -->
+    <div class="max-w-7xl mx-auto bg-white rounded-lg shadow-lg p-6 mb-8">
+        <div class="flex justify-between items-center border-b pb-4 mb-4">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">💧 Baguio Water Security and Resilience Dashboard</h1>
+                <p class="text-gray-500 text-sm">Real-time baseline calculation. Participants with Data: <span id="entry-count" class="font-bold text-blue-600">0</span>/220</p>
+            </div>
+            <div class="space-x-2">
+                <button onclick="saveData()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded shadow text-sm">💾 Save Progress</button>
+                <button onclick="exportCSV()" class="bg-gray-800 hover:bg-gray-900 text-white px-4 py-2 rounded shadow text-sm">⬇️ Export CSV</button>
+            </div>
+        </div>
+
+        <!-- SCORING LEGEND -->
+        <div class="grid grid-cols-2 md:grid-cols-6 gap-2 mb-6 text-xs text-center font-medium">
+            <div class="bg-red-100 text-red-800 py-1 rounded border border-red-200">1: Critical</div>
+            <div class="bg-orange-100 text-orange-800 py-1 rounded border border-orange-200">2: Vulnerable</div>
+            <div class="bg-yellow-100 text-yellow-800 py-1 rounded border border-yellow-200">3: Stable</div>
+            <div class="bg-blue-100 text-blue-800 py-1 rounded border border-blue-200">4: Resilient</div>
+            <div class="bg-green-100 text-green-800 py-1 rounded border border-green-200">5: Future-Ready</div>
+            <div class="bg-gray-100 text-gray-600 py-1 rounded border border-gray-200 italic">N/A: Not Counted</div>
+        </div>
+
+        <!-- THE DECLARATION GENERATOR -->
+        <div class="bg-blue-50 border-l-4 border-blue-600 p-4 mb-6">
+            <h3 class="font-bold text-blue-900 text-xs uppercase tracking-wider mb-1">Draft Declaration Statement</h3>
+            <p id="declaration-text" class="text-lg text-blue-900 italic font-serif">
+                "Awaiting data..."
+            </p>
+        </div>
+
+        <!-- METRICS GRID -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            
+            <!-- TRACK A CARD -->
+            <div class="border rounded bg-white p-4 shadow-sm border-t-4 border-blue-400">
+                <h3 class="font-bold text-gray-700 mb-2">Track A: Supply & Source</h3>
+                <div class="flex justify-between items-end mb-1">
+                    <span class="text-sm text-gray-600">Infra Reliability</span>
+                    <span id="score-infra" class="text-2xl font-bold">-.-</span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-2 mb-4">
+                    <div id="bar-infra" class="bg-blue-500 h-2 rounded-full" style="width: 0%"></div>
+                </div>
+                
+                <div class="text-xs space-y-1">
+                    <div class="flex justify-between"><span>Watershed Integrity:</span> <span id="score-watershed" class="font-bold">-</span></div>
+                    <div class="flex justify-between"><span>Climate Ready:</span> <span id="score-climate" class="font-bold">-</span></div>
+                </div>
+            </div>
+
+            <!-- TRACK B CARD -->
+            <div class="border rounded bg-white p-4 shadow-sm border-t-4 border-green-400">
+                <h3 class="font-bold text-gray-700 mb-2">Track B: Demand & Use</h3>
+                <div class="flex justify-between items-end mb-1">
+                    <span class="text-sm text-gray-600">Overall Efficiency</span>
+                    <span id="score-efficiency" class="text-2xl font-bold">-.-</span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-2 mb-4">
+                    <div id="bar-efficiency" class="bg-green-500 h-2 rounded-full" style="width: 0%"></div>
+                </div>
+
+                <div class="text-xs space-y-1">
+                    <div class="flex justify-between"><span>Wastewater Mgt:</span> <span id="score-wastewater" class="font-bold">-</span></div>
+                    <div class="flex justify-between"><span>Pollution Control:</span> <span id="score-pollution" class="font-bold">-</span></div>
+                </div>
+            </div>
+
+            <!-- TRACK C CARD -->
+            <div class="border rounded bg-white p-4 shadow-sm border-t-4 border-yellow-400">
+                <h3 class="font-bold text-gray-700 mb-2">Track C: Governance</h3>
+                <div class="flex justify-between items-end mb-1">
+                    <span class="text-sm text-gray-600">Enforcement</span>
+                    <span id="score-enforcement" class="text-2xl font-bold">-.-</span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-2 mb-4">
+                    <div id="bar-enforcement" class="bg-yellow-500 h-2 rounded-full" style="width: 0%"></div>
+                </div>
+
+                <div class="text-xs space-y-1">
+                    <div class="flex justify-between"><span>Cooperation:</span> <span id="score-coop" class="font-bold">-</span></div>
+                    <div class="flex justify-between"><span>Funding:</span> <span id="score-funding" class="font-bold">-</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- GAP ANALYSIS -->
+        <div class="mt-6 bg-red-50 p-4 rounded border border-red-100">
+            <h4 class="font-bold text-red-800 text-sm mb-2">⚠️ REALITY CHECK: Gap Analysis (Barangay vs. Experts)</h4>
+            <div class="flex items-center space-x-8 text-sm">
+                <div>
+                    <span class="text-gray-600">Community View (Infra):</span>
+                    <span id="gap-barangay" class="font-bold text-lg ml-2">-</span>
+                </div>
+                <div>
+                    <span class="text-gray-600">Expert View (Infra):</span>
+                    <span id="gap-expert" class="font-bold text-lg ml-2">-</span>
+                </div>
+                <div>
+                    <span class="text-gray-600">Divergence:</span>
+                    <span id="gap-diff" class="font-bold text-lg ml-2">-</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- DATA ENTRY TABLE -->
+    <div class="max-w-full mx-auto bg-white shadow-lg overflow-x-auto">
+        <table class="w-full text-sm text-left text-gray-500">
+            <thead class="text-xs text-gray-700 uppercase bg-gray-50 border-b-2 border-gray-200">
+                <tr>
+                    <th class="px-4 py-3 min-w-[50px]">ID</th>
+                    <th class="px-4 py-3 min-w-[80px]">Pod</th>
+                    <th class="px-4 py-3 min-w-[120px]">Sector</th>
+                    <th class="px-4 py-3 min-w-[150px]">Barangay / Office</th>
+                    
+                    <!-- Track A Inputs -->
+                    <th class="px-2 py-3 bg-blue-50 text-center border-l border-blue-100">A1<br>W.Shed</th>
+                    <th class="px-2 py-3 bg-blue-50 text-center">A2<br>Infra</th>
+                    <th class="px-2 py-3 bg-blue-50 text-center">A3<br>Source</th>
+                    <th class="px-2 py-3 bg-blue-50 text-center border-r border-blue-100">A4<br>Climate</th>
+
+                    <!-- Track B Inputs -->
+                    <th class="px-2 py-3 bg-green-50 text-center border-l border-green-100">B1<br>Effic.</th>
+                    <th class="px-2 py-3 bg-green-50 text-center">B2<br>Waste</th>
+                    <th class="px-2 py-3 bg-green-50 text-center">B3<br>Septage</th>
+                    <th class="px-2 py-3 bg-green-50 text-center border-r border-green-100">B4<br>Pollute</th>
+
+                    <!-- Track C Inputs -->
+                    <th class="px-2 py-3 bg-yellow-50 text-center border-l border-yellow-100">C1<br>Coop</th>
+                    <th class="px-2 py-3 bg-yellow-50 text-center">C2<br>Info</th>
+                    <th class="px-2 py-3 bg-yellow-50 text-center">C3<br>Fund</th>
+                    <th class="px-2 py-3 bg-yellow-50 text-center border-r border-yellow-100">C4<br>Laws</th>
+                </tr>
+            </thead>
+            <tbody id="table-body">
+                <!-- Rows generated by JS -->
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        // --- 1. CONFIGURATION ---
+        const totalParticipants = 220;
+        
+        // Helper to generate the Select Dropdown HTML
+        function getScoreSelect(colId) {
+            return `
+            <select class="score-select text-sm py-1" onchange="recalc(this)" data-col="${colId}">
+                <option value="">-</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+                <option value="NA">N/A</option>
+            </select>`;
+        }
+
+        // --- 2. INITIALIZATION ---
+        // Generate rows automatically on load
+        window.onload = function() {
+            const tbody = document.getElementById('table-body');
+            let html = '';
+
+            for (let i = 1; i <= totalParticipants; i++) {
+                // Determine Pod (approx 24 per pod)
+                let podNum = Math.ceil(i / 25); 
+                if (podNum > 9) podNum = 9;
+
+                // Determine Sector Strategy (Injection Method)
+                let sector = (i % 3 === 0) ? 'Expert' : 'Barangay Rep';
+                let sectorClass = (sector === 'Expert') ? 'bg-purple-50 text-purple-700 font-bold' : '';
+
+                html += `
+                <tr class="border-b hover:bg-gray-50">
+                    <td class="px-4 py-2 font-mono text-xs text-gray-400">${i}</td>
+                    <td class="px-4 py-2 text-xs">Pod ${podNum}</td>
+                    <td class="px-4 py-2">
+                        <select class="border rounded px-2 py-1 w-full text-xs ${sectorClass}" onchange="recalc()">
+                            <option value="Barangay Rep" ${sector === 'Barangay Rep' ? 'selected' : ''}>Barangay Rep</option>
+                            <option value="Expert" ${sector === 'Expert' ? 'selected' : ''}>Expert</option>
+                            <option value="LGU">LGU</option>
+                            <option value="Business">Business</option>
+                        </select>
+                    </td>
+                    <td class="px-4 py-2">
+                        <input type="text" class="border rounded w-full px-2 py-1 text-xs" placeholder="Name/Office">
+                    </td>
+                    
+                    <!-- Track A -->
+                    <td class="bg-blue-50 px-1 py-1 border-l text-center">${getScoreSelect('A1')}</td>
+                    <td class="bg-blue-50 px-1 py-1 text-center">${getScoreSelect('A2')}</td>
+                    <td class="bg-blue-50 px-1 py-1 text-center">${getScoreSelect('A3')}</td>
+                    <td class="bg-blue-50 px-1 py-1 border-r text-center">${getScoreSelect('A4')}</td>
+
+                    <!-- Track B -->
+                    <td class="bg-green-50 px-1 py-1 border-l text-center">${getScoreSelect('B1')}</td>
+                    <td class="bg-green-50 px-1 py-1 text-center">${getScoreSelect('B2')}</td>
+                    <td class="bg-green-50 px-1 py-1 text-center">${getScoreSelect('B3')}</td>
+                    <td class="bg-green-50 px-1 py-1 border-r text-center">${getScoreSelect('B4')}</td>
+
+                    <!-- Track C -->
+                    <td class="bg-yellow-50 px-1 py-1 border-l text-center">${getScoreSelect('C1')}</td>
+                    <td class="bg-yellow-50 px-1 py-1 text-center">${getScoreSelect('C2')}</td>
+                    <td class="bg-yellow-50 px-1 py-1 text-center">${getScoreSelect('C3')}</td>
+                    <td class="bg-yellow-50 px-1 py-1 border-r text-center">${getScoreSelect('C4')}</td>
+                </tr>`;
+            }
+            tbody.innerHTML = html;
+            
+            // Try to load saved data
+            loadData();
+        };
+
+        // --- 3. CALCULATION ENGINE ---
+        function recalc(targetElement) {
+            // Optional: Update color immediately if triggered by user
+            if(targetElement) updateColor(targetElement);
+
+            let sums = { A1:0, A2:0, A4:0, B1:0, B2:0, B4:0, C1:0, C3:0, C4:0 };
+            let counts = { A1:0, A2:0, A4:0, B1:0, B2:0, B4:0, C1:0, C3:0, C4:0 };
+            
+            let brgySum = 0, brgyCount = 0;
+            let expertSum = 0, expertCount = 0;
+            let entryCount = 0;
+
+            const rows = document.getElementById('table-body').rows;
+            for(let row of rows) {
+                let sector = row.cells[2].querySelector('select').value;
+                let hasValidNumericEntry = false;
+
+                // Loop through all selects in this row
+                row.querySelectorAll('select.score-select').forEach(select => {
+                    let valStr = select.value;
+                    let col = select.getAttribute('data-col');
+                    
+                    // Logic: Ignore "NA" and empty strings for MATH
+                    if (valStr !== "" && valStr !== "NA") {
+                        let val = parseInt(valStr);
+                        if (!isNaN(val)) {
+                            if(sums[col] !== undefined) {
+                                sums[col] += val;
+                                counts[col]++;
+                            }
+                            hasValidNumericEntry = true;
+
+                            // Gap Analysis Logic (Only for A2 Infra)
+                            if (col === 'A2') {
+                                if (sector === 'Barangay Rep') {
+                                    brgySum += val; brgyCount++;
+                                } else {
+                                    expertSum += val; expertCount++;
+                                }
+                            }
+                        }
+                    }
+                    
+                    // Ensure colors are correct on batch recalc
+                    updateColor(select);
+                });
+                if(hasValidNumericEntry) entryCount++;
+            }
+
+            // --- UPDATE DASHBOARD UI ---
+            document.getElementById('entry-count').innerText = entryCount;
+
+            const set = (id, val, count) => {
+                let avg = count > 0 ? (val/count).toFixed(2) : '-';
+                document.getElementById(id).innerText = avg;
+                return count > 0 ? (val/count) : 0;
+            };
+
+            let infraAvg = set('score-infra', sums.A2, counts.A2);
+            set('score-watershed', sums.A1, counts.A1);
+            set('score-climate', sums.A4, counts.A4);
+            
+            let effAvg = set('score-efficiency', sums.B1, counts.B1);
+            set('score-wastewater', sums.B2, counts.B2);
+            set('score-pollution', sums.B4, counts.B4);
+            
+            let enfAvg = set('score-enforcement', sums.C4, counts.C4);
+            set('score-coop', sums.C1, counts.C1);
+            set('score-funding', sums.C3, counts.C3);
+
+            // Update Bars
+            document.getElementById('bar-infra').style.width = (infraAvg/5)*100 + '%';
+            document.getElementById('bar-efficiency').style.width = (effAvg/5)*100 + '%';
+            document.getElementById('bar-enforcement').style.width = (enfAvg/5)*100 + '%';
+
+            // Gap Analysis
+            let bAvg = brgyCount > 0 ? (brgySum/brgyCount).toFixed(2) : 0;
+            let eAvg = expertCount > 0 ? (expertSum/expertCount).toFixed(2) : 0;
+            let diff = Math.abs(bAvg - eAvg).toFixed(2);
+
+            document.getElementById('gap-barangay').innerText = bAvg || '-';
+            document.getElementById('gap-expert').innerText = eAvg || '-';
+            let diffEl = document.getElementById('gap-diff');
+            diffEl.innerText = diff;
+            diffEl.className = diff > 1.0 ? 'font-bold text-lg ml-2 text-red-600' : 'font-bold text-lg ml-2 text-green-600';
+
+            generateDeclaration(infraAvg, bAvg, eAvg, enfAvg, entryCount);
+        }
+
+        // --- Helper: Visual Color Update ---
+        function updateColor(selectElement) {
+            // Remove old classes
+            selectElement.classList.remove('val-1', 'val-2', 'val-3', 'val-4', 'val-5', 'val-na');
+            
+            let val = selectElement.value;
+            if (val === '1') selectElement.classList.add('val-1');
+            else if (val === '2') selectElement.classList.add('val-2');
+            else if (val === '3') selectElement.classList.add('val-3');
+            else if (val === '4') selectElement.classList.add('val-4');
+            else if (val === '5') selectElement.classList.add('val-5');
+            else if (val === 'NA') selectElement.classList.add('val-na');
+        }
+
+        function generateDeclaration(infra, bInfra, eInfra, enf, count) {
+            if (count < 5) return;
+            
+            let status = "";
+            let numInfra = parseFloat(infra);
+
+            if (numInfra < 1.8) {
+                status = "CRITICAL";
+            } else if (numInfra < 2.6) {
+                status = "VULNERABLE";
+            } else if (numInfra < 3.4) {
+                status = "STABLE";
+            } else if (numInfra < 4.2) {
+                status = "RESILIENT";
+            } else {
+                status = "FUTURE-READY";
+            }
+
+            let gapText = Math.abs(bInfra - eInfra) > 1.0 
+                ? `However, we note a significant divergence: Experts rated reliability at ${eInfra}, while Communities rated it lower at ${bInfra}.` 
+                : `Both Experts (${eInfra}) and Communities (${bInfra}) are aligned in this assessment.`;
+            
+            let text = `"Guided by the consensus of ${count} stakeholders, we verify that Baguio's Water Infrastructure is currently ${status} (Score: ${infra}/5.0). ${gapText} Furthermore, our Enforcement Capacity stands at ${enf}/5.0, signaling a need for stronger policy implementation."`;
+            
+            document.getElementById('declaration-text').innerText = text;
+        }
+
+        // --- 4. STORAGE & EXPORT ---
+        function saveData() {
+            const selects = document.querySelectorAll('select');
+            const inputs = document.querySelectorAll('input');
+            let data = {};
+            // Save selects
+            selects.forEach((sel, index) => {
+                data['s_' + index] = sel.value;
+            });
+            // Save inputs (names)
+            inputs.forEach((inp, index) => {
+                data['i_' + index] = inp.value;
+            });
+            localStorage.setItem('baguio_summit_data_v2', JSON.stringify(data));
+            alert('Progress Saved!');
+        }
+
+        function loadData() {
+            let data = localStorage.getItem('baguio_summit_data_v2');
+            if (data) {
+                data = JSON.parse(data);
+                const selects = document.querySelectorAll('select');
+                const inputs = document.querySelectorAll('input');
+                
+                selects.forEach((sel, index) => {
+                    if (data['s_' + index] !== undefined) sel.value = data['s_' + index];
+                });
+                inputs.forEach((inp, index) => {
+                    if (data['i_' + index] !== undefined) inp.value = data['i_' + index];
+                });
+                recalc();
+            }
+        }
+
+        function exportCSV() {
+            let csv = "ID,Pod,Sector,Name,A1,A2,A3,A4,B1,B2,B3,B4,C1,C2,C3,C4\n";
+            const rows = document.getElementById('table-body').rows;
+            for(let row of rows) {
+                let rowData = [];
+                // ID, Pod
+                rowData.push(row.cells[0].innerText);
+                rowData.push(row.cells[1].innerText);
+                // Sector, Name
+                rowData.push('"' + row.cells[2].querySelector('select').value + '"');
+                rowData.push('"' + row.cells[3].querySelector('input').value + '"');
+                
+                // Scores
+                row.querySelectorAll('select.score-select').forEach(sel => {
+                    rowData.push(sel.value); // NA or number
+                });
+                csv += rowData.join(",") + "\n";
+            }
+            
+            let blob = new Blob([csv], { type: 'text/csv' });
+            let url = window.URL.createObjectURL(blob);
+            let a = document.createElement('a');
+            a.href = url;
+            a.download = 'baguio_summit_data.csv';
+            a.click();
+        }
+    </script>
+</body>
+</html>
